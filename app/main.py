@@ -1,9 +1,14 @@
-"""FastAPI application entrypoint and health-check endpoint."""
+"""FastAPI application entrypoint and Stage 1 qualification route."""
 
 from fastapi import FastAPI
 
+from app.agents.qualification import qualify_lead
 from app.config import get_settings
-from app.models.schemas import HealthCheckResponse
+from app.models.schemas import (
+    HealthCheckResponse,
+    LeadQualificationRequest,
+    LeadQualificationResponse,
+)
 
 
 def create_app() -> FastAPI:
@@ -25,6 +30,17 @@ def create_app() -> FastAPI:
             environment=settings.app_env,
             version=settings.app_version,
         )
+
+    @application.post(
+        "/qualify",
+        response_model=LeadQualificationResponse,
+        tags=["Stage 1: Qualification"],
+    )
+    async def qualify_inbound_lead(
+        lead: LeadQualificationRequest,
+    ) -> LeadQualificationResponse:
+        """Qualify an inbound enterprise lead using MEDDIC and 5-dimension scoring."""
+        return qualify_lead(lead, settings=settings)
 
     return application
 

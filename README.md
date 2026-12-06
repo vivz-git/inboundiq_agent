@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Project skeleton, environment configuration, service interfaces, and `/health` endpoint are set up. The six pipeline agents are intentionally stubbed and awaiting review before implementation.
+> **Current Status:** Stage 1 (**Lead Qualification**) is implemented with `POST /qualify`, deterministic MEDDIC analysis, and unit tests. Stages 2–6 remain stubbed until Stage 1 is reviewed.
 
 ---
 
@@ -127,3 +127,25 @@ Expected response:
 ```
 
 Interactive API docs are available at http://127.0.0.1:8000/docs.
+
+---
+
+## Stage 1: Lead Qualification (`POST /qualify`)
+
+Stage 1 (`app/agents/qualification.py`) is a **transparent, rule-based first version (v1)** designed to help Business Development Representatives triage inbound leads consistently without inventing unconfirmed facts.
+
+### Key Design Notes
+- **Prioritisation, not prediction:** The `0–100` score is a deterministic **lead-prioritisation heuristic** for BDR triage—it is **not** a scientifically calibrated sales forecast or win-probability model.
+- **Conservative MEDDIC evaluation:** Each MEDDIC element (`Metrics`, `Economic Buyer`, `Decision Criteria`, `Decision Process`, `Identify Pain`, `Champion`) is marked `confirmed`, `partial`, or `unknown` strictly from input evidence:
+  - A job title alone never establishes Economic Buyer authority.
+  - An identified contact is not automatically labelled a Champion without internal advocacy signals.
+  - Decision Criteria reflects only customer-stated evaluation requirements (not use case alone).
+  - Negated statements (e.g., `"not expensive"`, `"not manual"`, `"do not need automation"`) do not earn positive points.
+- **Five 20-point scoring dimensions (100 max):** `Business pain`, `Use-case fit`, `Opportunity scale`, `Buying readiness`, and `Engagement signals`. Every awarded point includes an explanation and direct input evidence.
+- **Configurable thresholds (`app/config.py`):** `qualification_high_threshold` (default `70`) and `qualification_medium_threshold` (default `40`) are validated to stay within `0–100` with `medium <= high`.
+
+### Run Tests
+
+```bash
+pytest -v
+```
