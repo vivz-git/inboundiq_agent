@@ -333,3 +333,61 @@ class ResponseDraftResponse(BaseModel):
     evidence_used: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     requires_human_review: Literal[True] = True
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: Case-Study Matching Schemas
+# ---------------------------------------------------------------------------
+
+CaseStudyMatchType = Literal["same_account_context", "peer_reference"]
+
+
+class CaseStudyRecord(BaseModel):
+    """Structured vendor-reported customer story stored in `data/case_studies.json`."""
+
+    id: str
+    customer_name: str
+    industry: str
+    country: str | None = None
+    use_case_tags: list[str] = Field(default_factory=list)
+    operational_challenge_tags: list[str] = Field(default_factory=list)
+    technology_tags: list[str] = Field(default_factory=list)
+    deployment_summary: str
+    reported_outcomes: list[str] = Field(default_factory=list)
+    implementation_partner: str | None = None
+    source_title: str
+    source_url: str
+    publication_date: str | None = None
+    evidence_type: Literal["vendor-reported"] = "vendor-reported"
+
+
+class CaseStudyMatchRequest(BaseModel):
+    """Inbound case-study matching request accepted by Stage 4 and `POST /match-case-studies`."""
+
+    lead: LeadQualificationRequest
+    top_k: int = Field(default=3, ge=1, le=5)
+
+
+class CaseStudyMatchItem(BaseModel):
+    """A single relevant customer story matched to the inbound lead."""
+
+    case_study_id: str
+    customer_name: str
+    industry: str
+    relevance_score: int = Field(ge=0, le=100)
+    match_type: CaseStudyMatchType
+    match_reasons: list[str] = Field(default_factory=list)
+    deployment_summary: str
+    reported_outcomes: list[str] = Field(default_factory=list)
+    source_title: str
+    source_url: str
+    evidence_type: Literal["vendor-reported"] = "vendor-reported"
+    evidence_disclaimer: str
+
+
+class CaseStudyMatchResponse(BaseModel):
+    """Structured Stage 4 case-study matching output."""
+
+    matched_case_studies: list[CaseStudyMatchItem] = Field(default_factory=list)
+    no_match_reason: str | None = None
+    scoring_note: str

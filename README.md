@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), and 3 (**Personalised Response Generation**, `POST /draft-response`) are implemented and unit-tested. Stages 4–6 remain stubbed.
+> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), 3 (**Personalised Response Generation**, `POST /draft-response`), and 4 (**Case-Study Matching**, `POST /match-case-studies`) are implemented and unit-tested. Stages 5–6 remain stubbed.
 
 ---
 
@@ -57,6 +57,7 @@ InboundIQ/
         utils/
             __init__.py
     data/
+        case_studies.json
     outputs/
     tests/
     .env.example
@@ -255,5 +256,83 @@ Stage 3 (`app/agents/response_generation.py`) drafts an evidence-grounded, enter
     "Stage 1 qualification output was not provided; discovery questions were derived from missing lead fields."
   ],
   "requires_human_review": true
+}
+```
+
+---
+
+## Stage 4: Case-Study Matching (`POST /match-case-studies`)
+
+Stage 4 (`app/agents/case_study_matching.py`) matches an inbound lead against the seeded vendor-reported customer story catalogue in `data/case_studies.json` (SQM, Anglo American, EnBW, and CSX Transportation) using deterministic, explainable weighted scoring with no LLM or external API calls.
+
+### Setup & Catalogue
+
+- Catalogue file: `data/case_studies.json` (4 vendor-reported FlytBase customer stories with source URLs, use-case tags, challenge tags, and supported technology/partner/outcome metadata).
+- Endpoint: `POST /match-case-studies` accepting `CaseStudyMatchRequest` (`lead: LeadQualificationRequest`, `top_k: int` between `1` and `5`, default `3`).
+
+### Matching Rules & Safeguards
+
+- **Deterministic weighted scoring (0–100):** Industry similarity (`0–30`), Use-case similarity (`0–35`), Operational challenge similarity (`0–20`), and Technology compatibility (`0–15`).
+- **Relevance & generic-word guard:** Generic terms (such as `"company"` or `"operations"`) do not trigger matches, and unrelated case studies are never returned merely to fill `top_k` (`no_match_reason` is returned when nothing clears the threshold).
+- **Same-account rule:** When the lead's company matches a customer in the catalogue, that record is marked `same_account_context` with an explicit disclaimer that it is not an independent peer reference (useful for understanding an existing deployment or expansion opportunity), while other relevant customers are ranked separately as `peer_reference`.
+- **Vendor-reported attribution & score meaning:** Every matched item is labelled `evidence_type: "vendor-reported"` with an `evidence_disclaimer`, and `scoring_note` clarifies that relevance scores are not probabilities of sales success.
+
+### Example Request (`POST /match-case-studies`)
+
+```json
+{
+  "lead": {
+    "company_name": "Atacama Copper Corp",
+    "industry": "Mining",
+    "use_case": "Autonomous mine surveying and topographical mapping",
+    "message": "We need remote monitoring and better worker safety at open-pit copper mines."
+  },
+  "top_k": 3
+}
+```
+
+### Example Response (`200 OK`)
+
+```json
+{
+  "matched_case_studies": [
+    {
+      "case_study_id": "anglo-american-mining",
+      "customer_name": "Anglo American",
+      "industry": "Mining",
+      "relevance_score": 85,
+      "match_type": "peer_reference",
+      "match_reasons": [
+        "Industry match: lead industry 'Mining' aligns directly with Mining (mining).",
+        "Use-case overlap: autonomous mine surveying, topographical mapping, remote monitoring, worker safety.",
+        "Operational challenge overlap: worker safety, remote site monitoring, mine surveying."
+      ],
+      "deployment_summary": "Vendor-reported deployment at the Quellaveco copper mine in Peru with implementation partner UAV LATAM for autonomous mine surveying, topographical mapping, remote monitoring, and worker safety.",
+      "reported_outcomes": [],
+      "source_title": "Anglo American Autonomous Mining Drones Case Study (Peru)",
+      "source_url": "https://flytbase.com/case-studies/anglo-american-autonomous-mining-drones-peru-case-study",
+      "evidence_type": "vendor-reported",
+      "evidence_disclaimer": "Vendor-reported FlytBase customer story, not independent third-party verification. Verify current deployment scope and fit during discovery."
+    },
+    {
+      "case_study_id": "sqm-mining",
+      "customer_name": "SQM",
+      "industry": "Mining",
+      "relevance_score": 36,
+      "match_type": "peer_reference",
+      "match_reasons": [
+        "Industry match: lead industry 'Mining' aligns directly with Mining (mining).",
+        "General autonomous inspection alignment within matched Mining vertical."
+      ],
+      "deployment_summary": "FlytBase's November 2025 webinar describes an SQM mining deployment with implementation partner Adentu using DJI Dock 2, FlytBase Cloud, and Azure Data Lake for autonomous thermal inspection, leaching pile monitoring, and irrigation monitoring.",
+      "reported_outcomes": [],
+      "source_title": "Thermal Inspections at SQM: Detecting Leaching Inefficiencies",
+      "source_url": "https://flytbase.com/webinars/thermal-inspections-sqm-detecting-leaching-inefficiencies",
+      "evidence_type": "vendor-reported",
+      "evidence_disclaimer": "Vendor-reported FlytBase customer story, not independent third-party verification. Verify current deployment scope and fit during discovery."
+    }
+  ],
+  "no_match_reason": null,
+  "scoring_note": "Relevance scores (0-100) measure deterministic attribute overlap across industry, use case, operational challenges, and technology compatibility; they do not represent a probability of sales success or deployment outcome."
 }
 ```

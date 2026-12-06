@@ -1,12 +1,15 @@
-"""FastAPI application entrypoint and routes for Stages 1, 2, and 3."""
+"""FastAPI application entrypoint and routes for Stages 1 through 4."""
 
 from fastapi import Depends, FastAPI
 
 from app.agents.account_research import research_account
+from app.agents.case_study_matching import match_case_studies
 from app.agents.qualification import qualify_lead
 from app.agents.response_generation import draft_response
 from app.config import Settings, get_settings
 from app.models.schemas import (
+    CaseStudyMatchRequest,
+    CaseStudyMatchResponse,
     HealthCheckResponse,
     LeadQualificationRequest,
     LeadQualificationResponse,
@@ -86,6 +89,17 @@ def create_app() -> FastAPI:
     ) -> ResponseDraftResponse:
         """Generate an evidence-grounded personalised first-response email draft."""
         return draft_response(payload)
+
+    @application.post(
+        "/match-case-studies",
+        response_model=CaseStudyMatchResponse,
+        tags=["Stage 4: Case-Study Matching"],
+    )
+    async def match_inbound_case_studies(
+        payload: CaseStudyMatchRequest,
+    ) -> CaseStudyMatchResponse:
+        """Match relevant vendor-reported customer case studies to an inbound lead."""
+        return match_case_studies(payload)
 
     return application
 
