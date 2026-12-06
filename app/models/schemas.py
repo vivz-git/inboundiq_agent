@@ -303,3 +303,33 @@ class ResearchResponse(BaseModel):
     unknown_information: list[str]
     errors: list[str] = Field(default_factory=list)
     research_summary: str
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: Personalised Response Generation Schemas
+# ---------------------------------------------------------------------------
+
+ResponseTone = Literal["professional", "warm", "concise"]
+
+
+class ResponseDraftRequest(BaseModel):
+    """Inbound response drafting request accepted by Stage 3 and `POST /draft-response`."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    lead: LeadQualificationRequest
+    qualification: LeadQualificationResponse | None = None
+    research: ResearchResponse | None = None
+    tone: ResponseTone = "professional"
+
+
+class ResponseDraftResponse(BaseModel):
+    """Structured Stage 3 personalized first-response email draft."""
+
+    email_subject: str
+    email_body: str
+    personalization_points: list[str] = Field(default_factory=list)
+    discovery_questions: list[str] = Field(default_factory=list)
+    evidence_used: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    requires_human_review: Literal[True] = True

@@ -1,9 +1,10 @@
-"""FastAPI application entrypoint and routes for Stage 1 and Stage 2."""
+"""FastAPI application entrypoint and routes for Stages 1, 2, and 3."""
 
 from fastapi import Depends, FastAPI
 
 from app.agents.account_research import research_account
 from app.agents.qualification import qualify_lead
+from app.agents.response_generation import draft_response
 from app.config import Settings, get_settings
 from app.models.schemas import (
     HealthCheckResponse,
@@ -11,6 +12,8 @@ from app.models.schemas import (
     LeadQualificationResponse,
     ResearchRequest,
     ResearchResponse,
+    ResponseDraftRequest,
+    ResponseDraftResponse,
 )
 from app.services.search_service import SearchService, TavilySearchService
 
@@ -72,6 +75,17 @@ def create_app() -> FastAPI:
             search_service=search_service,
             max_results_per_query=runtime_settings.search_max_results,
         )
+
+    @application.post(
+        "/draft-response",
+        response_model=ResponseDraftResponse,
+        tags=["Stage 3: Response Generation"],
+    )
+    async def draft_inbound_response(
+        payload: ResponseDraftRequest,
+    ) -> ResponseDraftResponse:
+        """Generate an evidence-grounded personalised first-response email draft."""
+        return draft_response(payload)
 
     return application
 

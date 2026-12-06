@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`) and 2 (**Account Research**, `POST /research`) are implemented and unit-tested. Stages 3–6 remain stubbed.
+> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), and 3 (**Personalised Response Generation**, `POST /draft-response`) are implemented and unit-tested. Stages 4–6 remain stubbed.
 
 ---
 
@@ -176,3 +176,84 @@ Stage 2 (`app/agents/account_research.py`) gathers factual external context for 
 - Separates `sourced_findings` from `possible_sales_implications` (discovery hypotheses to validate) and explicitly lists unverified details in `unknown_information`.
 - Degrades gracefully on missing API keys, timeouts, failed queries, or empty results without leaking secrets in error messages.
 - Unit tests in `tests/test_account_research.py` mock `SearchService` and HTTP transport so no live Tavily key or network access is required.
+
+---
+
+## Stage 3: Personalised Response Generation (`POST /draft-response`)
+
+Stage 3 (`app/agents/response_generation.py`) drafts an evidence-grounded, enterprise-ready first-response email from the inbound lead payload and optional Stage 1 (`qualification`) and Stage 2 (`research`) outputs. It returns a structured draft for human review (`requires_human_review: true`) and never sends emails automatically.
+
+### Setup
+
+1. No additional dependencies or external API keys are required—Stage 3 runs deterministically on the structured inputs passed to `POST /draft-response`.
+2. Start the FastAPI server:
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+3. Send a `POST /draft-response` request containing:
+   - `lead` (`LeadQualificationRequest`, required)
+   - `qualification` (`LeadQualificationResponse`, optional)
+   - `research` (`ResearchResponse`, optional)
+   - `tone` (`"professional"`, `"warm"`, or `"concise"`; default `"professional"`)
+
+### Evidence & Accuracy Safeguards
+
+- Uses only verified lead details, confirmed qualification facts, and reliable sourced research (`company_or_ir`, `regulator`, `credible_media_or_tech`, or explicitly attributed `vendor_case_study`).
+- Excludes `unverified_web` and `unverified_possibility` findings from the email body and logs warnings when unverified content or mismatched company research is filtered out.
+- Explicitly attributes vendor-reported case studies as vendor-reported rather than independent verification.
+- Never exposes internal qualification scores, priority tiers, or MEDDIC assessments in the email subject or body.
+- Caps discovery questions at **up to 2** relevant questions and operates gracefully when `qualification` or `research` is omitted.
+
+### Example Request (`POST /draft-response`)
+
+```json
+{
+  "lead": {
+    "lead_name": "Priya Nair",
+    "email": "priya.nair@heliosgrid.com",
+    "company_name": "Helios Grid Energy",
+    "job_title": "VP of Grid Operations",
+    "industry": "Energy & Utilities",
+    "country": "United States",
+    "fleet_size": 12,
+    "site_count": 8,
+    "use_case": "Autonomous substation inspection and perimeter security patrol",
+    "current_solution": "Manual guard patrols and periodic helicopter checks",
+    "message": "We face high labor cost and delayed response time across 8 substations, spending 120 hours per month on manual inspections."
+  },
+  "tone": "professional"
+}
+```
+
+### Example Response (`200 OK`)
+
+```json
+{
+  "email_subject": "Following up on your Autonomous substation inspection and perimeter security patrol inquiry — Helios Grid Energy",
+  "email_body": "Hello Priya,\n\nThank you for contacting us at Helios Grid Energy regarding Autonomous substation inspection and perimeter security patrol. From your inquiry, we noted your focus on: \"We face high labor cost and delayed response time across 8 substations, spending 120 hours per month on manual inspections.\" We also noted your context across 8 sites and 12 units, as you evaluate alternatives to Manual guard patrols and periodic helicopter checks.\n\nTo make sure our initial conversation is relevant to your priorities, could you briefly clarify:\n1. Which drone or dock hardware platforms are you currently operating or evaluating?\n2. What timeline are you targeting for an evaluation or initial pilot?\n\nWould you be open to a brief 15–20 minute introductory conversation next week to discuss your operational requirements and determine whether there is a fit?\n\nBest regards,\n[Your Name]",
+  "personalization_points": [
+    "Addressed contact by name (Priya Nair, VP of Grid Operations).",
+    "Referenced company (Helios Grid Energy, Energy & Utilities, United States).",
+    "Acknowledged stated use case: Autonomous substation inspection and perimeter security patrol.",
+    "Acknowledged the operational challenge described in the lead's inquiry.",
+    "Incorporated confirmed operational parameters (across 8 sites and 12 units, as you evaluate alternatives to Manual guard patrols and periodic helicopter checks).",
+    "Included 2 targeted discovery question(s) in 'professional' tone."
+  ],
+  "discovery_questions": [
+    "Which drone or dock hardware platforms are you currently operating or evaluating?",
+    "What timeline are you targeting for an evaluation or initial pilot?"
+  ],
+  "evidence_used": [
+    "[Lead] Contact: Priya Nair (VP of Grid Operations)",
+    "[Lead] Company: Helios Grid Energy (Energy & Utilities, United States)",
+    "[Lead] Use case: Autonomous substation inspection and perimeter security patrol",
+    "[Lead] Inquiry excerpt: \"We face high labor cost and delayed response time across 8 substations, spending 120 hours per month on manual inspections.\"",
+    "[Lead] Operational parameters: across 8 sites and 12 units, as you evaluate alternatives to Manual guard patrols and periodic helicopter checks"
+  ],
+  "warnings": [
+    "Stage 2 account research was not provided; draft relies solely on lead-supplied information.",
+    "Stage 1 qualification output was not provided; discovery questions were derived from missing lead fields."
+  ],
+  "requires_human_review": true
+}
+```
