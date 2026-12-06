@@ -391,3 +391,84 @@ class CaseStudyMatchResponse(BaseModel):
     matched_case_studies: list[CaseStudyMatchItem] = Field(default_factory=list)
     no_match_reason: str | None = None
     scoring_note: str
+
+
+# ---------------------------------------------------------------------------
+# Stage 5: Partner Identification Schemas
+# ---------------------------------------------------------------------------
+
+PartnerSearchCategory = Literal[
+    "regional_integrators",
+    "industry_service_providers",
+    "technology_partners",
+]
+
+PartnerEvidenceClassification = Literal[
+    "existing_documented_partner",
+    "potential_partner",
+]
+
+
+class PartnerIdentificationRequest(BaseModel):
+    """Inbound partner identification request accepted by Stage 5 and `POST /identify-partners`."""
+
+    lead: LeadQualificationRequest
+    research: ResearchResponse | None = None
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+class PartnerSourceRecord(BaseModel):
+    """Preserved source citation and verbatim snippet for a partner search result."""
+
+    source_id: str
+    category: PartnerSearchCategory
+    query: str
+    title: str
+    url: str
+    snippet: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+
+
+class PartnerSearchExecutionSummary(BaseModel):
+    """Execution status of one of the three focused Stage 5 partner searches."""
+
+    category: PartnerSearchCategory
+    query: str
+    status: Literal["success", "empty", "error"]
+    result_count: int = Field(default=0, ge=0)
+    error: str | None = None
+
+
+class PartnerCandidate(BaseModel):
+    """Structured ecosystem partner candidate grounded in sourced web search results."""
+
+    partner_name: str
+    website: str | None = None
+    domain: str | None = None
+    location: str | None = None
+    relevant_capabilities: list[str] = Field(default_factory=list)
+    industry_experience: list[str] = Field(default_factory=list)
+    source_title: str
+    source_url: str
+    snippet: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    supporting_sources: list[PartnerSourceRecord] = Field(default_factory=list)
+    match_reasons: list[str] = Field(default_factory=list)
+    relevance_score: int = Field(ge=0, le=100)
+    evidence_classification: PartnerEvidenceClassification
+    unknown_information: list[str] = Field(default_factory=list)
+
+
+class PartnerIdentificationResponse(BaseModel):
+    """Structured Stage 5 partner identification output."""
+
+    search_executions: list[PartnerSearchExecutionSummary] = Field(default_factory=list)
+    partner_candidates: list[PartnerCandidate] = Field(default_factory=list)
+    supporting_sources: list[PartnerSourceRecord] = Field(default_factory=list)
+    unknown_information: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    no_match_reason: str | None = None
+    scoring_note: str

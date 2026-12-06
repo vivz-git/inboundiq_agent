@@ -1,9 +1,10 @@
-"""FastAPI application entrypoint and routes for Stages 1 through 4."""
+"""FastAPI application entrypoint and routes for Stages 1 through 5."""
 
 from fastapi import Depends, FastAPI
 
 from app.agents.account_research import research_account
 from app.agents.case_study_matching import match_case_studies
+from app.agents.partner_identification import identify_partners
 from app.agents.qualification import qualify_lead
 from app.agents.response_generation import draft_response
 from app.config import Settings, get_settings
@@ -13,6 +14,8 @@ from app.models.schemas import (
     HealthCheckResponse,
     LeadQualificationRequest,
     LeadQualificationResponse,
+    PartnerIdentificationRequest,
+    PartnerIdentificationResponse,
     ResearchRequest,
     ResearchResponse,
     ResponseDraftRequest,
@@ -100,6 +103,23 @@ def create_app() -> FastAPI:
     ) -> CaseStudyMatchResponse:
         """Match relevant vendor-reported customer case studies to an inbound lead."""
         return match_case_studies(payload)
+
+    @application.post(
+        "/identify-partners",
+        response_model=PartnerIdentificationResponse,
+        tags=["Stage 5: Partner Identification"],
+    )
+    async def identify_ecosystem_partners(
+        payload: PartnerIdentificationRequest,
+        search_service: SearchService = Depends(get_search_service),
+        runtime_settings: Settings = Depends(get_settings),
+    ) -> PartnerIdentificationResponse:
+        """Run three focused partner searches and score relevant ecosystem partner candidates."""
+        return await identify_partners(
+            request=payload,
+            search_service=search_service,
+            max_results_per_query=min(10, max(runtime_settings.search_max_results, payload.top_k)),
+        )
 
     return application
 

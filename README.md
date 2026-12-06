@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), 3 (**Personalised Response Generation**, `POST /draft-response`), and 4 (**Case-Study Matching**, `POST /match-case-studies`) are implemented and unit-tested. Stages 5–6 remain stubbed.
+> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), 3 (**Personalised Response Generation**, `POST /draft-response`), 4 (**Case-Study Matching**, `POST /match-case-studies`), and 5 (**Partner Identification**, `POST /identify-partners`) are implemented and unit-tested. Stage 6 remains stubbed.
 
 ---
 
@@ -334,5 +334,137 @@ Stage 4 (`app/agents/case_study_matching.py`) matches an inbound lead against th
   ],
   "no_match_reason": null,
   "scoring_note": "Relevance scores (0-100) measure deterministic attribute overlap across industry, use case, operational challenges, and technology compatibility; they do not represent a probability of sales success or deployment outcome."
+}
+```
+
+---
+
+## Stage 5: Partner Identification (`POST /identify-partners`)
+
+Stage 5 (`app/agents/partner_identification.py`) dynamically identifies potential ecosystem partners for an inbound lead by reusing the existing `SearchService` protocol and `TavilySearchService` client (no extra search providers or dependencies).
+
+### Architecture & Search Strategy
+
+- Runs **three focused searches** concurrently from the lead's `country`, `industry`, `use_case`, `hardware_platform`, and optional Stage 2 `research` context:
+  1. **Regional integrators** (`regional_integrators`) — drone deployment and implementation integrators.
+  2. **Industry service providers** (`industry_service_providers`) — industry-specific inspection and operational service providers.
+  3. **Technology partners** (`technology_partners`) — hardware, software, and data-integration partners.
+- **Weighted relevance scoring (0–100):** Geographic suitability (`0–25`), Relevant technical capabilities (`0–30`), Industry and use-case experience (`0–30`), and Evidence quality (`0–15`).
+- **Evidence & deduplication safeguards:**
+  - Deduplicates companies across search results by normalized URL, domain, and organization name while preserving all supporting sources.
+  - Excludes the target lead company itself and drops low-relevance/unrelated entries rather than padding up to `top_k`.
+  - Distinguishes `existing_documented_partner` (only when a source explicitly documents a FlytBase partnership) from `potential_partner`.
+  - Never fabricates certifications, locations, domains, or integrations, and explicitly lists unverified details in `unknown_information`.
+  - Degrades gracefully on missing `SEARCH_API_KEY`, timeouts, or partial search failures without leaking secrets.
+
+### Example Request (`POST /identify-partners`)
+
+```json
+{
+  "lead": {
+    "company_name": "Sociedad Quimica y Minera de Chile (SQM)",
+    "industry": "Mining and lithium extraction",
+    "country": "Chile",
+    "use_case": "Autonomous thermal inspection",
+    "hardware_platform": "DJI Dock 2"
+  },
+  "top_k": 5
+}
+```
+
+### Example Response (`200 OK`)
+
+```json
+{
+  "search_executions": [
+    {
+      "category": "regional_integrators",
+      "query": "Chile \"DJI Dock 2\" Autonomous thermal inspection drone deployment implementation integrator FlytBase partner",
+      "status": "success",
+      "result_count": 1,
+      "error": null
+    },
+    {
+      "category": "industry_service_providers",
+      "query": "Mining and lithium extraction Chile Autonomous thermal inspection drone inspection operational service provider",
+      "status": "empty",
+      "result_count": 0,
+      "error": null
+    },
+    {
+      "category": "technology_partners",
+      "query": "\"DJI Dock 2\" thermal dji dock Autonomous thermal inspection Mining and lithium extraction drone hardware software data integration partner",
+      "status": "empty",
+      "result_count": 0,
+      "error": null
+    }
+  ],
+  "partner_candidates": [
+    {
+      "partner_name": "Adentu",
+      "website": "https://www.adentu.cl",
+      "domain": "adentu.cl",
+      "location": "Chile",
+      "relevant_capabilities": [
+        "DJI Dock 2 deployment",
+        "Autonomous drone-in-a-box / docking systems",
+        "Thermal imaging / thermography",
+        "Autonomous drone deployment & integration",
+        "Cloud, API & data platform integration"
+      ],
+      "industry_experience": [
+        "Mining"
+      ],
+      "source_title": "Adentu | Autonomous Drone Integrator in Chile",
+      "source_url": "https://www.adentu.cl/mining-drones",
+      "snippet": "Adentu is an official FlytBase partner in Chile delivering DJI Dock 2 deployment, thermal inspection, and Azure integration for mining operations.",
+      "published_date": "2025-11-15",
+      "date_status": "dated",
+      "supporting_sources": [
+        {
+          "source_id": "P1",
+          "category": "regional_integrators",
+          "query": "Chile \"DJI Dock 2\" Autonomous thermal inspection drone deployment implementation integrator FlytBase partner",
+          "title": "Adentu | Autonomous Drone Integrator in Chile",
+          "url": "https://www.adentu.cl/mining-drones",
+          "snippet": "Adentu is an official FlytBase partner in Chile delivering DJI Dock 2 deployment, thermal inspection, and Azure integration for mining operations.",
+          "published_date": "2025-11-15",
+          "date_status": "dated"
+        }
+      ],
+      "match_reasons": [
+        "Geographic match: evidence supports presence in Chile.",
+        "Hardware compatibility: explicitly references DJI Dock 2.",
+        "Technical capability match: thermal, dji dock.",
+        "Industry experience: aligns with Mining and lithium extraction (mining).",
+        "Use-case overlap: autonomous, inspection, thermal.",
+        "Existing partnership: source explicitly documents a FlytBase partnership."
+      ],
+      "relevance_score": 99,
+      "evidence_classification": "existing_documented_partner",
+      "unknown_information": [
+        "Formal certifications, SLAs, and commercial capacity are not verified from search snippets."
+      ]
+    }
+  ],
+  "supporting_sources": [
+    {
+      "source_id": "P1",
+      "category": "regional_integrators",
+      "query": "Chile \"DJI Dock 2\" Autonomous thermal inspection drone deployment implementation integrator FlytBase partner",
+      "title": "Adentu | Autonomous Drone Integrator in Chile",
+      "url": "https://www.adentu.cl/mining-drones",
+      "snippet": "Adentu is an official FlytBase partner in Chile delivering DJI Dock 2 deployment, thermal inspection, and Azure integration for mining operations.",
+      "published_date": "2025-11-15",
+      "date_status": "dated"
+    }
+  ],
+  "unknown_information": [
+    "Partner certifications, pricing, and delivery capacity are not verified by web search snippets alone."
+  ],
+  "warnings": [],
+  "errors": [],
+  "no_match_reason": null,
+  "scoring_note": "Relevance scores (0-100) reflect deterministic evidence overlap across geography, technical capabilities, industry/use-case experience, and source quality; they do not indicate formal FlytBase certification or guaranteed delivery capability."
 }
 ```
