@@ -1,14 +1,28 @@
-"""FastAPI application entrypoint and Stage 1 qualification route."""
+"""FastAPI application entrypoint and routes for Stage 1 and Stage 2."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
+from app.agents.account_research import research_account
 from app.agents.qualification import qualify_lead
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.models.schemas import (
     HealthCheckResponse,
     LeadQualificationRequest,
     LeadQualificationResponse,
+    ResearchRequest,
+    ResearchResponse,
 )
+from app.services.search_service import SearchService, TavilySearchService
+
+
+def get_search_service(
+    settings: Settings = Depends(get_settings),
+) -> SearchService:
+    """Provide the configured Web Search service instance."""
+    return TavilySearchService(
+        api_key=settings.get_effective_search_api_key(),
+        timeout_seconds=settings.search_timeout_seconds,
+    )
 
 
 def create_app() -> FastAPI:
@@ -41,6 +55,23 @@ def create_app() -> FastAPI:
     ) -> LeadQualificationResponse:
         """Qualify an inbound enterprise lead using MEDDIC and 5-dimension scoring."""
         return qualify_lead(lead, settings=settings)
+
+    @application.post(
+        "/research",
+        response_model=ResearchResponse,
+        tags=["Stage 2: Account Research"],
+    )
+    async def research_inbound_account(
+        payload: ResearchRequest,
+        search_service: SearchService = Depends(get_search_service),
+        runtime_settings: Settings = Depends(get_settings),
+    ) -> ResearchResponse:
+        """Run three focused web searches for an account using the configured SearchService."""
+        return await research_account(
+            request=payload,
+            search_service=search_service,
+            max_results_per_query=runtime_settings.search_max_results,
+        )
 
     return application
 

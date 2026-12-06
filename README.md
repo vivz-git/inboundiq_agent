@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Stage 1 (**Lead Qualification**) is implemented with `POST /qualify`, deterministic MEDDIC analysis, and unit tests. Stages 2–6 remain stubbed until Stage 1 is reviewed.
+> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`) and 2 (**Account Research**, `POST /research`) are implemented and unit-tested. Stages 3–6 remain stubbed.
 
 ---
 
@@ -149,3 +149,30 @@ Stage 1 (`app/agents/qualification.py`) is a **transparent, rule-based first ver
 ```bash
 pytest -v
 ```
+
+---
+
+## Stage 2: Account Research (`POST /research`)
+
+Stage 2 (`app/agents/account_research.py`) gathers factual external context for a target account via the `SearchService` protocol (`app/services/search_service.py`) and a `TavilySearchService` client built on `httpx`.
+
+### Setup
+
+1. Obtain a Tavily API key and set it in `.env` (never commit `.env` or hardcode keys):
+   ```dotenv
+   SEARCH_PROVIDER=tavily
+   SEARCH_API_KEY=your_tavily_api_key
+   SEARCH_TIMEOUT_SECONDS=15.0
+   SEARCH_MAX_RESULTS=5
+   ```
+2. Start the server (`uvicorn app.main:app --reload`) and send `POST /research` with a JSON body (`company_name` required; `website`, `domain`, `industry`, `country`, `use_case`, and `lead_context` optional).
+
+### How It Works
+- Executes **three focused searches** per request:
+  1. Company profile, business, and operations
+  2. Recent company developments, projects, or announcements
+  3. Company initiatives relevant to the supplied use case
+- Preserves raw search snippets verbatim with `source_title`, `source_url`, and `published_date` (when available).
+- Separates `sourced_findings` from `possible_sales_implications` (discovery hypotheses to validate) and explicitly lists unverified details in `unknown_information`.
+- Degrades gracefully on missing API keys, timeouts, failed queries, or empty results without leaking secrets in error messages.
+- Unit tests in `tests/test_account_research.py` mock `SearchService` and HTTP transport so no live Tavily key or network access is required.

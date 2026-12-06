@@ -163,3 +163,143 @@ class LeadQualificationResponse(BaseModel):
     unknown_information: list[str]
     recommended_follow_up_questions: list[str]
     qualification_summary: str
+
+
+# ---------------------------------------------------------------------------
+# Stage 2: Account Research Schemas
+# ---------------------------------------------------------------------------
+
+ResearchCategory = Literal[
+    "company_profile",
+    "recent_developments",
+    "use_case_initiatives",
+]
+
+
+class ResearchRequest(BaseModel):
+    """Inbound account research request accepted by Stage 2 and `POST /research`."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    company_name: str = Field(
+        ...,
+        min_length=1,
+        description="Target company or organization name (required).",
+    )
+    website: str | None = Field(
+        default=None,
+        description="Company website URL (optional).",
+    )
+    domain: str | None = Field(
+        default=None,
+        description="Company web domain (optional, e.g., sqm.cl).",
+    )
+    industry: str | None = Field(default=None, description="Industry vertical (optional).")
+    country: str | None = Field(default=None, description="Country or region (optional).")
+    use_case: str | None = Field(
+        default=None,
+        description="Target operational use case to research (optional).",
+    )
+    lead_context: str | None = Field(
+        default=None,
+        description="Additional inbound lead context to guide relevance (optional).",
+    )
+
+    @field_validator(
+        "website",
+        "domain",
+        "industry",
+        "country",
+        "use_case",
+        "lead_context",
+        mode="before",
+    )
+    @classmethod
+    def _empty_optional_string_to_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped if stripped else None
+        return value
+
+
+SourceCredibility = Literal[
+    "company_or_ir",
+    "regulator",
+    "vendor_case_study",
+    "credible_media_or_tech",
+    "unverified_web",
+]
+
+EvidenceClassification = Literal[
+    "confirmed_deployment",
+    "historical_deployment",
+    "vendor_reported_deployment",
+    "adjacent_technology",
+    "unverified_possibility",
+    "general_context",
+]
+
+
+class SourceRecord(BaseModel):
+    """Preserved source citation and verbatim search snippet."""
+
+    source_id: str
+    category: ResearchCategory
+    query: str
+    title: str
+    url: str
+    snippet: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    source_credibility: SourceCredibility = "unverified_web"
+
+
+class ResearchFinding(BaseModel):
+    """A single sourced research finding backed by a preserved search snippet."""
+
+    category: ResearchCategory
+    finding: str
+    evidence_snippet: str
+    source_title: str
+    source_url: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    source_credibility: SourceCredibility = "unverified_web"
+    evidence_classification: EvidenceClassification = "general_context"
+
+
+class SalesImplication(BaseModel):
+    """Non-factual discovery angle or hypothesis derived from sourced findings."""
+
+    observation: str
+    possible_implication: str
+    supporting_source_urls: list[str] = Field(default_factory=list)
+
+
+class SearchExecutionSummary(BaseModel):
+    """Execution status of one of the three focused Stage 2 web searches."""
+
+    category: ResearchCategory
+    query: str
+    status: Literal["success", "empty", "error"]
+    result_count: int = Field(default=0, ge=0)
+    error: str | None = None
+
+
+class ResearchResponse(BaseModel):
+    """Structured Stage 2 account research output."""
+
+    company_name: str
+    website: str | None = None
+    domain: str | None = None
+    industry: str | None = None
+    country: str | None = None
+    use_case: str | None = None
+    research_status: Literal["completed", "partial", "no_results", "failed"]
+    search_executions: list[SearchExecutionSummary]
+    sourced_findings: list[ResearchFinding]
+    sources: list[SourceRecord]
+    possible_sales_implications: list[SalesImplication]
+    unknown_information: list[str]
+    errors: list[str] = Field(default_factory=list)
+    research_summary: str
