@@ -1,0 +1,117 @@
+[
+  {
+    "id": "sqm-mining",
+    "customer_name": "SQM",
+    "industry": "Mining",
+    "country": null,
+    "use_case_tags": [
+      "autonomous thermal inspection",
+      "leaching pile monitoring",
+      "irrigation monitoring",
+      "mining operations"
+    ],
+    "operational_challenge_tags": [
+      "detecting leaching inefficiencies",
+      "thermal anomaly inspection",
+      "irrigation monitoring"
+    ],
+    "technology_tags": [
+      "DJI Dock 2",
+      "FlytBase Cloud",
+      "Azure Data Lake",
+      "thermal inspection"
+    ],
+    "deployment_summary": "FlytBase's November 2025 webinar describes an SQM mining deployment with implementation partner Adentu using DJI Dock 2, FlytBase Cloud, and Azure Data Lake for autonomous thermal inspection, leaching pile monitoring, and irrigation monitoring.",
+    "reported_outcomes": [],
+    "implementation_partner": "Adentu",
+    "source_title": "Thermal Inspections at SQM: Detecting Leaching Inefficiencies",
+    "source_url": "https://flytbase.com/webinars/thermal-inspections-sqm-detecting-leaching-inefficiencies",
+    "publication_date": "2025-11",
+    "evidence_type": "vendor-reported"
+  },
+  {
+    "id": "anglo-american-mining",
+    "customer_name": "Anglo American",
+    "industry": "Mining",
+    "country": "Peru",
+    "use_case_tags": [
+      "autonomous mine surveying",
+      "topographical mapping",
+      "remote monitoring",
+      "worker safety"
+    ],
+    "operational_challenge_tags": [
+      "worker safety",
+      "hazardous mining conditions",
+      "remote site monitoring",
+      "mine surveying"
+    ],
+    "technology_tags": [],
+    "deployment_summary": "Vendor-reported deployment at the Quellaveco copper mine in Peru with implementation partner UAV LATAM for autonomous mine surveying, topographical mapping, remote monitoring, and worker safety.",
+    "reported_outcomes": [],
+    "implementation_partner": "UAV LATAM",
+    "source_title": "Anglo American Autonomous Mining Drones Case Study (Peru)",
+    "source_url": "https://flytbase.com/case-studies/anglo-american-autonomous-mining-drones-peru-case-study",
+    "publication_date": null,
+    "evidence_type": "vendor-reported"
+  },
+  {
+    "id": "enbw-solar",
+    "customer_name": "EnBW",
+    "industry": "Solar energy",
+    "country": null,
+    "use_case_tags": [
+      "solar-panel inspection",
+      "aerial thermography",
+      "autonomous drone docks",
+      "anomaly detection"
+    ],
+    "operational_challenge_tags": [
+      "scaling solar inspection operations",
+      "solar-panel anomaly detection",
+      "aerial thermography"
+    ],
+    "technology_tags": [
+      "autonomous drone docks",
+      "aerial thermography"
+    ],
+    "deployment_summary": "FlytBase's case study describes EnBW expanding autonomous drone dock solar-panel inspection, aerial thermography, and anomaly detection operations from 150 MW to 1 GW.",
+    "reported_outcomes": [
+      "Vendor-reported expansion of solar inspection operations from 150 MW to 1 GW."
+    ],
+    "implementation_partner": null,
+    "source_title": "EnBW Scaled Solar PV Inspections from 150 MW to 1 GW with Autonomous Drone Docks",
+    "source_url": "https://flytbase.com/case-studies/enbw-scaled-solar-pv-inspections-150-mw-to-1-gw-autonomous-drone-docks",
+    "publication_date": null,
+    "evidence_type": "vendor-reported"
+  },
+  {
+    "id": "csx-rail",
+    "customer_name": "CSX Transportation",
+    "industry": "Rail transportation",
+    "country": null,
+    "use_case_tags": [
+      "railway infrastructure inspection",
+      "rail-yard surveying",
+      "defect detection",
+      "worker safety"
+    ],
+    "operational_challenge_tags": [
+      "worker safety",
+      "railway defect detection",
+      "rail-yard surveying",
+      "railway infrastructure inspection"
+    ],
+    "technology_tags": [
+      "high-resolution imaging",
+      "machine-learning defect detection"
+    ],
+    "deployment_summary": "Vendor-reported autonomous railway infrastructure inspection and rail-yard surveying deployment supported by high-resolution imaging and machine-learning-based defect detection for worker safety.",
+    "reported_outcomes": [],
+    "implementation_partner": null,
+    "source_title": "CSX Autonomous Drone Rail Inspection Case Study",
+    "source_url": "https://flytbase.com/case-studies/csx-autonomous-drone-rail-inspection",
+    "publication_date": null,
+    "evidence_type": "vendor-reported"
+  }
+]
