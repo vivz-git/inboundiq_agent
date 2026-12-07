@@ -2,7 +2,7 @@
 
 InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytBase Business Development Representative – Inbound** assignment. It organizes inbound lead processing into six independently testable stages supported by clean service abstractions.
 
-> **Current Status:** Stages 1 (**Lead Qualification**, `POST /qualify`), 2 (**Account Research**, `POST /research`), 3 (**Personalised Response Generation**, `POST /draft-response`), 4 (**Case-Study Matching**, `POST /match-case-studies`), and 5 (**Partner Identification**, `POST /identify-partners`) are implemented and unit-tested. Stage 6 remains stubbed.
+> **Current Status:** All six stages are implemented and unit-tested: Stage 1 (**Lead Qualification**, `POST /qualify`), Stage 2 (**Account Research**, `POST /research`), Stage 3 (**Personalised Response Generation**, `POST /draft-response`), Stage 4 (**Case-Study Matching**, `POST /match-case-studies`), Stage 5 (**Partner Identification**, `POST /identify-partners`), and Stage 6 (**Account Executive Handoff**, `POST /ae-handoff`).
 
 ---
 
@@ -11,7 +11,7 @@ InboundIQ is a modular FastAPI + Pydantic backend scaffold built for the **FlytB
 InboundIQ separates **API routing**, **configuration**, **data contracts**, **external services**, and **agent logic**:
 
 1. **API Layer (`app/main.py`)**
-   - Creates the FastAPI application and exposes HTTP endpoints (currently `GET /health`).
+   - Creates the FastAPI application and exposes HTTP endpoints (`GET /health`, `POST /qualify`, `POST /research`, `POST /draft-response`, `POST /match-case-studies`, `POST /identify-partners`, and `POST /ae-handoff`).
 2. **Configuration (`app/config.py`)**
    - Uses `pydantic-settings` to load environment variables from `.env`.
    - API keys and provider settings are never hardcoded in source files.
@@ -468,3 +468,53 @@ Stage 5 (`app/agents/partner_identification.py`) dynamically identifies potentia
   "scoring_note": "Relevance scores (0-100) reflect deterministic evidence overlap across geography, technical capabilities, industry/use-case experience, and source quality; they do not indicate formal FlytBase certification or guaranteed delivery capability."
 }
 ```
+
+---
+
+## Stage 6: Account Executive (AE) Handoff (`POST /ae-handoff`)
+
+Stage 6 (`app/agents/ae_handoff.py`) deterministically consolidates the inbound lead and any available Stage 1–5 outputs into a single, evidence-backed Account Executive handoff brief without running new web searches, calling an LLM, sending emails, updating a CRM, or rerunning earlier stages.
+
+### Request Fields (`AEHandoffRequest`)
+
+- `lead` (`LeadQualificationRequest`, required)
+- `qualification` (`LeadQualificationResponse`, optional)
+- `research` (`ResearchResponse`, optional)
+- `response_draft` (`ResponseDraftResponse`, optional)
+- `case_study_matches` (`CaseStudyMatchResponse`, optional)
+- `partner_identification` (`PartnerIdentificationResponse`, optional)
+
+### Response Contents (`AEHandoffResponse`)
+
+- `lead_snapshot` — Contact, company, role, industry, country, use case, and operational details supplied directly by the lead.
+- `qualification_summary` — Score, category, scoring observations, MEDDIC gaps, and an explicit note that the score is a BDR prioritisation heuristic (not a win probability), when `qualification` is provided.
+- `account_insights` — Stage 2 sourced findings with original `source_title`, `source_url`, `published_date`, `date_status`, `source_credibility`, and `evidence_classification`.
+- `response_draft` — Stage 3 draft flagged as unsent and requiring mandatory human review (`requires_human_review: true`).
+- `case_study_recommendations` — Stage 4 matches preserving `same_account_context` vs `peer_reference`, relevance scores, match reasons, and vendor-reported disclaimers.
+- `partner_recommendations` — Stage 5 candidates preserving `existing_documented_partner` vs `potential_partner`, relationship caveats, scores, and source details.
+- `known_facts` — Deduplicated, origin-tagged facts grounded strictly in supplied inputs (excluding unverified rumors).
+- `open_questions` — Practical validation questions derived from missing MEDDIC elements, lead gaps, and research/partner unknowns.
+- `recommended_next_steps` — Actionable AE prep steps based on available outputs and confirmed gaps.
+- `sources` — Deduplicated source references across Stages 2, 4, and 5 with merged `evidence_context` and dates.
+- `warnings` — Explicit notices for missing upstream stages, unverified/vendor-reported caveats, and unsent email draft review.
+
+### Example Request (`POST /ae-handoff`)
+
+```json
+{
+  "lead": {
+    "lead_name": "Rodrigo Castillo",
+    "email": "r.castillo@sqm.cl",
+    "company_name": "Sociedad Quimica y Minera de Chile (SQM)",
+    "job_title": "Head of Operations, Northern Operations Division",
+    "industry": "Mining and lithium extraction",
+    "country": "Chile",
+    "site_count": 3,
+    "use_case": "Autonomous inspection for Atacama lithium extraction sites",
+    "source": "referral",
+    "message": "We operate three large-scale, 24/7 lithium extraction sites in the Atacama. Our operations involve drone-based inspections and contracted inspection crews, which are expensive and expose personnel to hazardous conditions. An internal budget conversation is scheduled for Q3."
+  }
+}
+```
+
+When only `lead` is supplied, `POST /ae-handoff` still returns a structured `200 OK` handoff brief containing `lead_snapshot`, origin-tagged `known_facts`, gap-driven `open_questions`, `recommended_next_steps`, and explicit `warnings` for the five omitted upstream stages.

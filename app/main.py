@@ -1,14 +1,17 @@
-"""FastAPI application entrypoint and routes for Stages 1 through 5."""
+"""FastAPI application entrypoint and routes for all six InboundIQ stages."""
 
 from fastapi import Depends, FastAPI
 
 from app.agents.account_research import research_account
+from app.agents.ae_handoff import build_ae_handoff
 from app.agents.case_study_matching import match_case_studies
 from app.agents.partner_identification import identify_partners
 from app.agents.qualification import qualify_lead
 from app.agents.response_generation import draft_response
 from app.config import Settings, get_settings
 from app.models.schemas import (
+    AEHandoffRequest,
+    AEHandoffResponse,
     CaseStudyMatchRequest,
     CaseStudyMatchResponse,
     HealthCheckResponse,
@@ -120,6 +123,17 @@ def create_app() -> FastAPI:
             search_service=search_service,
             max_results_per_query=min(10, max(runtime_settings.search_max_results, payload.top_k)),
         )
+
+    @application.post(
+        "/ae-handoff",
+        response_model=AEHandoffResponse,
+        tags=["Stage 6: AE Handoff"],
+    )
+    async def generate_ae_handoff(
+        payload: AEHandoffRequest,
+    ) -> AEHandoffResponse:
+        """Consolidate Stages 1-5 outputs into an evidence-backed AE handoff brief."""
+        return build_ae_handoff(payload)
 
     return application
 

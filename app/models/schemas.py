@@ -472,3 +472,121 @@ class PartnerIdentificationResponse(BaseModel):
     errors: list[str] = Field(default_factory=list)
     no_match_reason: str | None = None
     scoring_note: str
+
+
+# ---------------------------------------------------------------------------
+# Stage 6: Account Executive (AE) Handoff Schemas
+# ---------------------------------------------------------------------------
+
+
+class AEHandoffRequest(BaseModel):
+    """Consolidated Stage 6 AE handoff request accepting Stages 1-5 outputs."""
+
+    lead: LeadQualificationRequest
+    qualification: LeadQualificationResponse | None = None
+    research: ResearchResponse | None = None
+    response_draft: ResponseDraftResponse | None = None
+    case_study_matches: CaseStudyMatchResponse | None = None
+    partner_identification: PartnerIdentificationResponse | None = None
+
+
+class AEHandoffLeadSnapshot(BaseModel):
+    """Lead profile and operational context supplied directly by the inbound prospect."""
+
+    lead_name: str | None = None
+    email: str | None = None
+    company_name: str | None = None
+    job_title: str | None = None
+    industry: str | None = None
+    country: str | None = None
+    company_size: str | None = None
+    fleet_size: int | None = None
+    site_count: int | None = None
+    use_case: str | None = None
+    hardware_platform: str | None = None
+    current_solution: str | None = None
+    timeline: str | None = None
+    budget_info: str | None = None
+    source: str | None = None
+    inquiry_summary: str | None = None
+
+
+class AEHandoffQualificationSummary(BaseModel):
+    """Concise Stage 1 qualification overview without treating scores as win probabilities."""
+
+    overall_score: int = Field(ge=0, le=100)
+    max_score: int = Field(default=100)
+    qualification_category: Literal["High", "Medium", "Low"]
+    scoring_note: str
+    key_scoring_observations: list[str] = Field(default_factory=list)
+    meddic_gaps: list[str] = Field(default_factory=list)
+    summary: str
+
+
+class AEHandoffAccountInsight(BaseModel):
+    """Preserved Stage 2 finding with full source attribution and classification."""
+
+    category: ResearchCategory
+    finding: str
+    source_title: str
+    source_url: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    source_credibility: SourceCredibility
+    evidence_classification: EvidenceClassification
+
+
+class AEHandoffResponseDraft(BaseModel):
+    """Proposed Stage 3 email draft flagged for mandatory human review."""
+
+    email_subject: str
+    email_body: str
+    discovery_questions: list[str] = Field(default_factory=list)
+    status_note: str
+    requires_human_review: Literal[True] = True
+
+
+class AEHandoffPartnerRecommendation(BaseModel):
+    """Concise Stage 5 partner recommendation preserving classification and source provenance."""
+
+    partner_name: str
+    website: str | None = None
+    domain: str | None = None
+    location: str | None = None
+    relevant_capabilities: list[str] = Field(default_factory=list)
+    industry_experience: list[str] = Field(default_factory=list)
+    relevance_score: int = Field(ge=0, le=100)
+    evidence_classification: PartnerEvidenceClassification
+    relationship_note: str
+    match_reasons: list[str] = Field(default_factory=list)
+    source_title: str
+    source_url: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    unknown_information: list[str] = Field(default_factory=list)
+
+
+class AEHandoffSource(BaseModel):
+    """Deduplicated source reference consolidated across upstream stages."""
+
+    title: str
+    url: str
+    published_date: str | None = None
+    date_status: Literal["dated", "unknown"] = "unknown"
+    evidence_context: str
+
+
+class AEHandoffResponse(BaseModel):
+    """Structured Stage 6 Account Executive handoff brief."""
+
+    lead_snapshot: AEHandoffLeadSnapshot
+    qualification_summary: AEHandoffQualificationSummary | None = None
+    account_insights: list[AEHandoffAccountInsight] = Field(default_factory=list)
+    response_draft: AEHandoffResponseDraft | None = None
+    case_study_recommendations: list[CaseStudyMatchItem] = Field(default_factory=list)
+    partner_recommendations: list[AEHandoffPartnerRecommendation] = Field(default_factory=list)
+    known_facts: list[str] = Field(default_factory=list)
+    open_questions: list[str] = Field(default_factory=list)
+    recommended_next_steps: list[str] = Field(default_factory=list)
+    sources: list[AEHandoffSource] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
